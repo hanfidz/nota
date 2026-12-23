@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ms" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#7f1d1d">
+    <meta name="description" content="Aplikasi menulis dan mengurus nota berasaskan PWA bertemakan Harry Potter.">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Skrol Hogwarts">
+    <title>Skrol Hogwarts - Pengurus Nota PWA</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Crimson Pro', 'Georgia', 'serif'],
+                        display: ['Cinzel', 'Georgia', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts: Cinzel & Crimson Pro (Gaya Hogwarts / Perkamen) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
+    <!-- Placeholder Manifest Link (akan dikemas kini secara dinamik oleh JS) -->
+    <link id="pwa-manifest" rel="manifest" href="">
+</head>
+<body class="h-full bg-[#f4ebd9] text-[#2c1e16] dark:bg-[#120e12] dark:text-[#e8dcc4] font-sans antialiased overflow-hidden selection:bg-amber-300/60 dark:selection:bg-amber-700/60">
+
+    <!-- Kontena Utama Aplikasi -->
+    <div class="flex h-full w-full relative">
+
+        <!-- Overlay Latar Belakang untuk Sidebar Mudah Alih -->
+        <div id="sidebar-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-20 hidden md:hidden transition-opacity"></div>
+
+        <!-- Bar Sisi (Senarai Nota & Navigasi) -->
+        <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-30 w-80 max-w-[85vw] bg-[#ebe0c8] dark:bg-[#1a1418] border-r border-[#d4c3a3] dark:border-[#3d2e28] flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-in-out shadow-xl md:shadow-none">
+            
+            <!-- Pengepala Bar Sisi -->
+            <div class="p-4 border-b border-[#d4c3a3] dark:border-[#3d2e28] flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-red-900 text-amber-300 border border-amber-500/40 flex items-center justify-center shadow-md shadow-red-950/30">
+                        <!-- Ikon Kilat / Sihir SVG -->
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="font-display font-bold text-base leading-tight tracking-wide text-red-950 dark:text-amber-300">Skrol Hogwarts</h1>
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-stone-600 dark:text-stone-400">
+                            <span id="online-indicator" class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                            <span id="online-text">Dalam Talian</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1">
+                    <!-- Butang Tukar Tema -->
+                    <button id="theme-toggle" title="Tukar Mod Siang (Lumos) / Malam (Nox)" class="p-2 rounded-lg text-stone-600 hover:text-red-900 dark:text-amber-300/80 dark:hover:text-amber-200 hover:bg-[#dfd1b5] dark:hover:bg-[#2a2026] transition-colors">
+                        <svg id="sun-icon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                        </svg>
+                        <svg id="moon-icon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                        </svg>
+                    </button>
+                    <!-- Butang Tutup Sidebar (Mudah Alih) -->
+                    <button id="close-sidebar-btn" class="md:hidden p-2 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-[#dfd1b5] dark:hover:bg-[#2a2026]">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Butang Nota Baru & Pasang PWA -->
+            <div class="p-3 space-y-2">
+                <button id="new-note-btn" class="w-full py-2.5 px-4 bg-red-900 hover:bg-red-800 active:bg-red-950 text-amber-200 border border-amber-500/40 font-display font-semibold text-sm tracking-wide rounded-xl shadow-sm flex items-center justify-center gap-2 transition-all">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                    Skrol Baru
+                </button>
+                <button id="install-pwa-btn" class="hidden w-full py-2 px-3 bg-emerald-900/10 hover:bg-emerald-900/20 dark:bg-emerald-900/30 dark:hover:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300 border border-emerald-700/30 dark:border-emerald-700 text-sm font-medium rounded-xl flex items-center justify-center gap-2 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    Pasang Skrol (PWA)
+                </button>
+            </div>
+
+            <!-- Kotak Carian -->
+            <div class="px-3 pb-2">
+                <div class="relative">
+                    <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                    <input id="search-input" type="text" placeholder="Cari skrol..." class="w-full pl-9 pr-3 py-2 text-sm bg-[#f7f0e2] dark:bg-[#231b20] border border-[#d4c3a3] dark:border-[#3d2e28] focus:border-amber-600 dark:focus:border-amber-500 rounded-xl outline-none transition-all">
+                </div>
+            </div>
+
+            <!-- Penapis Rumah Hogwarts -->
+            <div class="px-3 pb-2 flex gap-1.5 overflow-x-auto no-scrollbar">
+                <button data-filter="Semua" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-red-900 text-amber-200 whitespace-nowrap transition-colors">Semua</button>
+                <button data-filter="Disemat" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-[#dfd1b5] dark:bg-[#2a2026] text-[#3d2b22] dark:text-[#d9cbb0] hover:bg-[#d4c3a3] dark:hover:bg-[#382a31] whitespace-nowrap transition-colors">Disemat</button>
+                <button data-filter="Gryffindor" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-[#dfd1b5] dark:bg-[#2a2026] text-[#3d2b22] dark:text-[#d9cbb0] hover:bg-[#d4c3a3] dark:hover:bg-[#382a31] whitespace-nowrap transition-colors">Gryffindor</button>
+                <button data-filter="Slytherin" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-[#dfd1b5] dark:bg-[#2a2026] text-[#3d2b22] dark:text-[#d9cbb0] hover:bg-[#d4c3a3] dark:hover:bg-[#382a31] whitespace-nowrap transition-colors">Slytherin</button>
+                <button data-filter="Ravenclaw" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-[#dfd1b5] dark:bg-[#2a2026] text-[#3d2b22] dark:text-[#d9cbb0] hover:bg-[#d4c3a3] dark:hover:bg-[#382a31] whitespace-nowrap transition-colors">Ravenclaw</button>
+                <button data-filter="Hufflepuff" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-[#dfd1b5] dark:bg-[#2a2026] text-[#3d2b22] dark:text-[#d9cbb0] hover:bg-[#d4c3a3] dark:hover:bg-[#382a31] whitespace-nowrap transition-colors">Hufflepuff</button>
+            </div>
+
+            <!-- Senarai Nota -->
+            <div id="notes-list" class="flex-1 overflow-y-auto px-3 pb-4 space-y-2">
+                <!-- Item nota akan dijana oleh JavaScript -->
+            </div>
+
+            <!-- Kaki Bar Sisi -->
+            <div class="p-3 border-t border-[#d4c3a3] dark:border-[#3d2e28] text-xs text-stone-600 dark:text-stone-400 flex items-center justify-between">
+                <span id="total-notes-count">0 skrol</span>
+                <span class="px-2 py-0.5 rounded-md bg-[#dfd1b5] dark:bg-[#2a2026] text-[10px] font-semibold">PWA Sedia</span>
+            </div>
+        </aside>
+
+        <!-- Ruang Utama: Penyunting Nota -->
+        <main class="flex-1 flex flex-col h-full bg-[#f7f0e2] dark:bg-[#161115] min-w-0">
+            
+            <!-- Bar Alat Atas -->
+            <header class="h-14 border-b border-[#d4c3a3] dark:border-[#3d2e28] px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0 bg-[#f0e5cf]/70 dark:bg-[#1a1418]/70 backdrop-blur-sm">
+                <div class="flex items-center gap-2">
+                    <!-- Butang Menu Mudah Alih -->
+                    <button id="open-sidebar-btn" class="md:hidden p-2 -ml-1 rounded-lg text-[#3d2b22] dark:text-[#e8dcc4] hover:bg-[#dfd1b5] dark:hover:bg-[#2a2026]">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </button>
+
+                    <!-- Pemilih Rumah Hogwarts -->
+                    <select id="note-category" class="text-xs sm:text-sm font-semibold bg-[#e6d7ba] dark:bg-[#2a2026] text-[#2c1e16] dark:text-amber-200 border border-[#cbb692] dark:border-[#4a372f] focus:border-amber-600 rounded-lg px-2.5 py-1.5 outline-none cursor-pointer">
+                        <option value="Gryffindor">🦁 Gryffindor</option>
+                        <option value="Slytherin">🐍 Slytherin</option>
+                        <option value="Ravenclaw">🦅 Ravenclaw</option>
+                        <option value="Hufflepuff">🦡 Hufflepuff</option>
+                    </select>
+                </div>
+
+                <!-- Butang Tindakan Nota -->
+                <div class="flex items-center gap-1 sm:gap-2">
+                    <button id="pin-note-btn" title="Semat / Nyahsemat Skrol" class="p-2 rounded-lg text-stone-600 hover:text-amber-600 dark:text-stone-400 dark:hover:text-amber-400 hover:bg-[#e6d7ba] dark:hover:bg-[#2a2026] transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
+                        </svg>
+                    </button>
+                    <button id="copy-note-btn" title="Salin Skrol" class="p-2 rounded-lg text-stone-600 hover:text-red-900 dark:text-stone-400 dark:hover:text-amber-300 hover:bg-[#e6d7ba] dark:hover:bg-[#2a2026] transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                        </svg>
+                    </button>
+                    <button id="export-note-btn" title="Muat Turun (.txt)" class="p-2 rounded-lg text-stone-600 hover:text-emerald-700 dark:text-stone-400 dark:hover:text-emerald-400 hover:bg-[#e6d7ba] dark:hover:bg-[#2a2026] transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                    </button>
+                    <button id="delete-note-btn" title="Musnahkan Skrol" class="p-2 rounded-lg text-stone-600 hover:text-red-700 dark:text-stone-400 dark:hover:text-red-400 hover:bg-red-900/10 dark:hover:bg-red-950/50 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Kawasan Penyunting -->
+            <div id="editor-container" class="flex-1 flex flex-col overflow-hidden p-4 sm:p-8 max-w-4xl w-full mx-auto">
+                <input id="note-title" type="text" placeholder="Tajuk skrol..." class="w-full font-display text-2xl sm:text-3xl font-bold bg-transparent border-none outline-none text-red-950 dark:text-amber-200 placeholder-stone-400/70 dark:placeholder-stone-600 mb-4">
+                <textarea id="note-content" placeholder="Celupkan pena bulu pelepah anda dan mula menulis..." class="flex-1 w-full bg-transparent border-none outline-none resize-none text-lg leading-relaxed text-[#2c1e16] dark:text-[#e8dcc4] placeholder-stone-400/80 dark:placeholder-stone-600"></textarea>
+            </div>
+
+            <!-- Paparan Kosong (Tiada Nota Dipilih) -->
+            <div id="empty-state" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center text-stone-500 dark:text-stone-400">
+                <div class="w-16 h-16 rounded-2xl bg-[#ebe0c8] dark:bg-[#231b20] border border-[#d4c3a3] dark:border-[#3d2e28] flex items-center justify-center mb-4 text-amber-700 dark:text-amber-400">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"></path>
+                    </svg>
+                </div>
+                <p class="font-display text-lg font-semibold text-red-950 dark:text-amber-200">Tiada skrol dipilih</p>
+                <p class="text-sm mt-1">Pilih skrol dari arkib atau cipta skrol baru.</p>
+            </div>
+
+            <!-- Bar Status Bawah -->
+            <footer class="h-10 border-t border-[#d4c3a3] dark:border-[#3d2e28] px-4 sm:px-6 flex items-center justify-between text-xs text-stone-600 dark:text-stone-400 shrink-0 bg-[#f0e5cf]/50 dark:bg-[#1a1418]/50">
+                <div class="flex items-center gap-4">
+                    <span id="word-count">0 patah perkataan</span>
+                    <span id="char-count" class="hidden sm:inline">0 aksara</span>
+                </div>
+                <div id="save-status" class="flex items-center gap-1.5 italic">
+                    <span>Disimpan secara automatik</span>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Modal Pengesahan Padam -->
+    <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-[#f7f0e2] dark:bg-[#1e171b] border border-[#d4c3a3] dark:border-[#4a372f] rounded-2xl shadow-2xl max-w-sm w-full p-6 transform transition-all">
+            <h3 class="font-display text-lg font-bold text-red-950 dark:text-amber-200">Musnahkan skrol ini?</h3>
+            <p class="text-sm text-stone-600 dark:text-stone-400 mt-2">Jampi *Evanesco* akan memadam skrol ini secara kekal daripada storan pelayar anda.</p>
+            <div class="mt-6 flex items-center justify-end gap-3">
+                <button id="cancel-delete-btn" class="px-4 py-2 text-sm font-medium text-[#2c1e16] dark:text-stone-300 bg-[#e6d7ba] dark:bg-[#2a2026] hover:bg-[#d4c3a3] dark:hover:bg-[#382a31] rounded-xl transition-colors">Batal</button>
+                <button id="confirm-delete-btn" class="px-4 py-2 text-sm font-medium text-amber-100 bg-red-900 hover:bg-red-800 border border-amber-500/30 rounded-xl transition-colors">Ya, Musnahkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifikasi Toast -->
+    <div id="toast-container" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        /**
+         * =========================================
+         * 1. PENYEDIAAN PWA (MANIFEST & STATUS)
+         * =========================================
+         */
+        function initPWA() {
+            // Jana Manifest Web App secara dinamik menggunakan Blob URL
+            const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192"><rect width="192" height="192" rx="40" fill="#7f1d1d"/><path d="M108 26L46 110h42l-10 56 62-84H98l10-56z" fill="#fcd34d"/></svg>`;
+            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+            const manifest = {
+                name: 'Skrol Hogwarts - Pengurus Nota PWA',
+                short_name: 'Skrol Hogwarts',
+                start_url: '.',
+                display: 'standalone',
+                background_color: '#120e12',
+                theme_color: '#7f1d1d',
+                description: 'Aplikasi menulis dan mengurus nota berasaskan PWA bertemakan Harry Potter.',
+                icons: [
+                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+                    { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+                ]
+            };
+
+            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+            const manifestURL = URL.createObjectURL(manifestBlob);
+            document.getElementById('pwa-manifest').setAttribute('href', manifestURL);
+
+            // Daftar Service Worker asas (hanya jika dijalankan atas HTTP/HTTPS)
+            if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+                const swCode = `
+                    const CACHE_NAME = 'notapintar-v1';
+                    self.addEventListener('install', e => self.skipWaiting());
+                    self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+                    self.addEventListener('fetch', e => {
+                        e.respondWith(fetch(e.request).catch(() => new Response('Mod Luar Talian Aktif')));
+                    });
+                `;
+                const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(swBlob);
+                navigator.serviceWorker.register(swUrl).catch(() => {
+                    // Abaikan ralat jika persekitaran sandbox tidak membenarkan Blob SW
+                });
+            }
+
+            // Pantau status dalam talian / luar talian
+            const indicator = document.getElementById('online-indicator');
+            const onlineText = document.getElementById('online-text');
+            function updateOnlineStatus() {
+                if (navigator.onLine) {
+                    indicator.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                    onlineText.textContent = 'Dalam Talian';
+                } else {
+                    indicator.className = 'w-2 h-2 rounded-full bg-amber-500';
+                    onlineText.textContent = 'Luar Talian';
+                }
+            }
+            window.addEventListener('online', updateOnlineStatus);
+            window.addEventListener('offline', updateOnlineStatus);
+            updateOnlineStatus();
+
+            // Kendalikan prom pemasangan PWA
+            let deferredPrompt;
+            const installBtn = document.getElementById('install-pwa-btn');
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                installBtn.classList.remove('hidden');
+            });
+
+            installBtn.addEventListener('click', async () => {
+                if (!deferredPrompt) return;
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') {
+                    installBtn.classList.add('hidden');
+                    showToast('Aplikasi sedang dipasang!');
+                }
+                deferredPrompt = null;
+            });
+        }
+
+        /**
+         * =========================================
+         * 2. PENGURUSAN KEADAAN & DATA (LOCALSTORAGE)
+         * =========================================
+         */
+        const STORAGE_KEY = 'notapintar_notes_v1';
+        const THEME_KEY = 'notapintar_theme';
+
+        let notes = [];
+        let activeNoteId = null;
+        let currentFilter = 'Semua';
+        let searchQuery = '';
+        let saveTimeout = null;
+
+        // Data contoh awal jika pengguna pertama kali membuka aplikasi
+        const defaultNotes = [
+            {
+                id: 'nota-selamat-datang',
+                title: 'Selamat Datang ke Skrol Hogwarts ⚡',
+                content: 'I solemnly swear that I am up to no good.\n\nIni ialah arkib skrol anda yang menyokong luar talian (PWA).\n\nCiri-ciri utama:\n- Auto-simpan ke storan pelayar (LocalStorage)\n- Mod Siang (Lumos) & Mod Malam (Nox)\n- Pengelasan mengikut Rumah Hogwarts\n- Semat skrol penting di bahagian atas\n\nMischief managed!',
+                category: 'Gryffindor',
+                pinned: true,
+                updatedAt: Date.now()
+            },
+            {
+                id: 'nota-ramuan',
+                title: 'Resipi Ramuan Felix Felicis',
+                content: '1. Telur Ashwinder (diambil dari api)\n2. Mentol Squill yang dikisar\n3. Sesudu tincture Thyme\n4. Renihkan selama 6 bulan sehingga berwarna emas cair.',
+                category: 'Slytherin',
+                pinned: false,
+                updatedAt: Date.now() - 3600000
+            }
+        ];
+
+        function loadNotes() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                notes = raw ? JSON.parse(raw) : [...defaultNotes];
+                if (!raw) saveToStorage();
+            } catch (err) {
+                notes = [...defaultNotes];
+            }
+            if (notes.length > 0) {
+                activeNoteId = notes[0].id;
+            }
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+            } catch (err) {
+                showToast('Gagal menyimpan ke storan pelayar.', 'error');
+            }
+        }
+
+        /**
+         * =========================================
+         * 3. ELEMEN DOM
+         * =========================================
+         */
+        const els = {
+            sidebar: document.getElementById('sidebar'),
+            sidebarOverlay: document.getElementById('sidebar-overlay'),
+            openSidebarBtn: document.getElementById('open-sidebar-btn'),
+            closeSidebarBtn: document.getElementById('close-sidebar-btn'),
+            themeToggle: document.getElementById('theme-toggle'),
+            newNoteBtn: document.getElementById('new-note-btn'),
+            searchInput: document.getElementById('search-input'),
+            filterChips: document.querySelectorAll('.filter-chip'),
+            notesList: document.getElementById('notes-list'),
+            totalNotesCount: document.getElementById('total-notes-count'),
+            editorContainer: document.getElementById('editor-container'),
+            emptyState: document.getElementById('empty-state'),
+            noteTitle: document.getElementById('note-title'),
+            noteContent: document.getElementById('note-content'),
+            noteCategory: document.getElementById('note-category'),
+            pinNoteBtn: document.getElementById('pin-note-btn'),
+            copyNoteBtn: document.getElementById('copy-note-btn'),
+            exportNoteBtn: document.getElementById('export-note-btn'),
+            deleteNoteBtn: document.getElementById('delete-note-btn'),
+            wordCount: document.getElementById('word-count'),
+            charCount: document.getElementById('char-count'),
+            saveStatus: document.getElementById('save-status'),
+            deleteModal: document.getElementById('delete-modal'),
+            cancelDeleteBtn: document.getElementById('cancel-delete-btn'),
+            confirmDeleteBtn: document.getElementById('confirm-delete-btn'),
+            toastContainer: document.getElementById('toast-container')
+        };
+
+        /**
+         * =========================================
+         * 4. FUNGSI PEMBANTU & UI
+         * =========================================
+         */
+        function formatDate(timestamp) {
+            const d = new Date(timestamp);
+            return d.toLocaleDateString('ms-MY', { day: 'numeric', month: 'short' }) + ' · ' +
+                   d.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            const bgColor = type === 'error' ? 'bg-rose-600' : 'bg-slate-800 dark:bg-slate-700';
+            toast.className = `${bgColor} text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.textContent = message;
+            els.toastContainer.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        function updateWordCount() {
+            const text = els.noteContent.value.trim();
+            const words = text ? text.split(/\s+/).length : 0;
+            const chars = els.noteContent.value.length;
+            els.wordCount.textContent = `${words} patah perkataan`;
+            els.charCount.textContent = `${chars} aksara`;
+        }
+
+        function getCategoryColor(cat) {
+            switch (cat) {
+                case 'Gryffindor': return 'bg-red-900/15 text-red-900 dark:bg-red-900/40 dark:text-amber-200 border border-red-900/20';
+                case 'Slytherin': return 'bg-emerald-900/15 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-900/20';
+                case 'Ravenclaw': return 'bg-blue-900/15 text-blue-900 dark:bg-blue-900/40 dark:text-blue-300 border border-blue-900/20';
+                case 'Hufflepuff': return 'bg-amber-600/20 text-amber-900 dark:bg-amber-700/30 dark:text-amber-200 border border-amber-700/20';
+                default: return 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300';
+            }
+        }
+
+        /**
+         * =========================================
+         * 5. PAPARAN SENARAI NOTA & PENYUNTING
+         * =========================================
+         */
+        function renderNotesList() {
+            // Tapis nota berdasarkan carian & kategori
+            let filtered = notes.filter(note => {
+                const matchSearch = (note.title + ' ' + note.content).toLowerCase().includes(searchQuery.toLowerCase());
+                if (!matchSearch) return false;
+                if (currentFilter === 'Semua') return true;
+                if (currentFilter === 'Disemat') return note.pinned;
+                return note.category === currentFilter;
+            });
+
+            // Susun: nota disemat dahulu, kemudian yang paling terkini
+            filtered.sort((a, b) => {
+                if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+                return b.updatedAt - a.updatedAt;
+            });
+
+            els.totalNotesCount.textContent = `${filtered.length} skrol`;
+            els.notesList.innerHTML = '';
+
+            if (filtered.length === 0) {
+                els.notesList.innerHTML = `<div class="text-center py-8 text-sm text-stone-500 dark:text-stone-400">Tiada skrol ditemui.</div>`;
+                return;
+            }
+
+            filtered.forEach(note => {
+                const isActive = note.id === activeNoteId;
+                const card = document.createElement('button');
+                card.className = `w-full text-left p-3 rounded-xl border transition-all ${
+                    isActive
+                        ? 'bg-[#f7f0e2] dark:bg-[#2a2026] border-amber-600/60 dark:border-amber-500/50 shadow-sm'
+                        : 'bg-[#f4ebd9]/60 dark:bg-[#1f171c] border-transparent hover:bg-[#f7f0e2] dark:hover:bg-[#251c22]'
+                }`;
+
+                const snippet = note.content.replace(/\n/g, ' ').slice(0, 65) || 'Tiada kandungan...';
+                const title = note.title.trim() || 'Skrol Tanpa Tajuk';
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <h3 class="font-display font-semibold text-xs sm:text-sm truncate ${isActive ? 'text-red-900 dark:text-amber-300' : 'text-[#2c1e16] dark:text-[#e8dcc4]'}">${escapeHtml(title)}</h3>
+                        ${note.pinned ? `<svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 fill-current" viewBox="0 0 24 24"><path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>` : ''}
+                    </div>
+                    <p class="text-xs text-stone-600 dark:text-stone-400 mt-1 line-clamp-2">${escapeHtml(snippet)}</p>
+                    <div class="flex items-center justify-between mt-2.5">
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md ${getCategoryColor(note.category)}">${escapeHtml(note.category)}</span>
+                        <span class="text-[10px] text-stone-500">${formatDate(note.updatedAt)}</span>
+                    </div>
+                `;
+
+                card.addEventListener('click', () => {
+                    selectNote(note.id);
+                    closeMobileSidebar();
+                });
+
+                els.notesList.appendChild(card);
+            });
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+
+        function renderEditor() {
+            const activeNote = notes.find(n => n.id === activeNoteId);
+            if (!activeNote) {
+                els.editorContainer.classList.add('hidden');
+                els.emptyState.classList.remove('hidden');
+                els.pinNoteBtn.disabled = true;
+                els.copyNoteBtn.disabled = true;
+                els.exportNoteBtn.disabled = true;
+                els.deleteNoteBtn.disabled = true;
+                els.noteCategory.disabled = true;
+                els.wordCount.textContent = '0 patah perkataan';
+                els.charCount.textContent = '0 aksara';
+                return;
+            }
+
+            els.editorContainer.classList.remove('hidden');
+            els.emptyState.classList.add('hidden');
+            els.pinNoteBtn.disabled = false;
+            els.copyNoteBtn.disabled = false;
+            els.exportNoteBtn.disabled = false;
+            els.deleteNoteBtn.disabled = false;
+            els.noteCategory.disabled = false;
+
+            els.noteTitle.value = activeNote.title;
+            els.noteContent.value = activeNote.content;
+            els.noteCategory.value = activeNote.category;
+
+            // Kemas kini ikon semat (pin)
+            const pinSvg = els.pinNoteBtn.querySelector('svg');
+            if (activeNote.pinned) {
+                els.pinNoteBtn.classList.add('text-amber-500');
+                pinSvg.classList.add('fill-amber-500');
+            } else {
+                els.pinNoteBtn.classList.remove('text-amber-500');
+                pinSvg.classList.remove('fill-amber-500');
+            }
+
+            updateWordCount();
+        }
+
+        function selectNote(id) {
+            activeNoteId = id;
+            renderNotesList();
+            renderEditor();
+        }
+
+        /**
+         * =========================================
+         * 6. OPERASI CRUD NOTA
+         * =========================================
+         */
+        function createNewNote() {
+            const newNote = {
+                id: 'nota-' + Date.now(),
+                title: '',
+                content: '',
+                category: currentFilter !== 'Semua' && currentFilter !== 'Disemat' ? currentFilter : 'Gryffindor',
+                pinned: false,
+                updatedAt: Date.now()
+            };
+            notes.unshift(newNote);
+            saveToStorage();
+            selectNote(newNote.id);
+            closeMobileSidebar();
+            els.noteTitle.focus();
+            showToast('Skrol baru dicipta');
+        }
+
+        function updateActiveNote() {
+            const activeNote = notes.find(n => n.id === activeNoteId);
+            if (!activeNote) return;
+
+            activeNote.title = els.noteTitle.value;
+            activeNote.content = els.noteContent.value;
+            activeNote.category = els.noteCategory.value;
+            activeNote.updatedAt = Date.now();
+
+            updateWordCount();
+            els.saveStatus.textContent = 'Menyimpan...';
+
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => {
+                saveToStorage();
+                renderNotesList();
+                els.saveStatus.textContent = 'Disimpan · ' + new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+            }, 350);
+        }
+
+        function togglePinActiveNote() {
+            const activeNote = notes.find(n => n.id === activeNoteId);
+            if (!activeNote) return;
+            activeNote.pinned = !activeNote.pinned;
+            activeNote.updatedAt = Date.now();
+            saveToStorage();
+            renderEditor();
+            renderNotesList();
+            showToast(activeNote.pinned ? 'Nota disemat' : 'Nota dinyahsemat');
+        }
+
+        function copyActiveNote() {
+            const activeNote = notes.find(n => n.id === activeNoteId);
+            if (!activeNote) return;
+            const fullText = `${activeNote.title}\n\n${activeNote.content}`.trim();
+            const tempTextarea = document.createElement('textarea');
+            tempTextarea.value = fullText;
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Teks nota telah disalin!');
+            } catch (err) {
+                showToast('Gagal menyalin teks.', 'error');
+            }
+            document.body.removeChild(tempTextarea);
+        }
+
+        function exportActiveNote() {
+            const activeNote = notes.find(n => n.id === activeNoteId);
+            if (!activeNote) return;
+            const filename = (activeNote.title.trim() || 'nota').replace(/[^a-z0-9]/gi, '_').toLowerCase() + '.txt';
+            const blob = new Blob([`${activeNote.title}\n\n${activeNote.content}`], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`Dimuat turun: ${filename}`);
+        }
+
+        function openDeleteModal() {
+            if (!activeNoteId) return;
+            els.deleteModal.classList.remove('hidden');
+            els.deleteModal.classList.add('flex');
+        }
+
+        function closeDeleteModal() {
+            els.deleteModal.classList.add('hidden');
+            els.deleteModal.classList.remove('flex');
+        }
+
+        function confirmDeleteNote() {
+            if (!activeNoteId) return;
+            notes = notes.filter(n => n.id !== activeNoteId);
+            activeNoteId = notes.length > 0 ? notes[0].id : null;
+            saveToStorage();
+            closeDeleteModal();
+            renderNotesList();
+            renderEditor();
+            showToast('Nota telah dipadam');
+        }
+
+        /**
+         * =========================================
+         * 7. SIDEBAR MUDAH ALIH & TEMA
+         * =========================================
+         */
+        function openMobileSidebar() {
+            els.sidebar.classList.remove('-translate-x-full');
+            els.sidebarOverlay.classList.remove('hidden');
+        }
+
+        function closeMobileSidebar() {
+            els.sidebar.classList.add('-translate-x-full');
+            els.sidebarOverlay.classList.add('hidden');
+        }
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem(THEME_KEY);
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+        }
+
+        /**
+         * =========================================
+         * 8. PENDENGAR ACARA (EVENT LISTENERS)
+         * =========================================
+         */
+        function bindEvents() {
+            els.openSidebarBtn.addEventListener('click', openMobileSidebar);
+            els.closeSidebarBtn.addEventListener('click', closeMobileSidebar);
+            els.sidebarOverlay.addEventListener('click', closeMobileSidebar);
+            els.themeToggle.addEventListener('click', toggleTheme);
+            els.newNoteBtn.addEventListener('click', createNewNote);
+
+            els.noteTitle.addEventListener('input', updateActiveNote);
+            els.noteContent.addEventListener('input', updateActiveNote);
+            els.noteCategory.addEventListener('change', updateActiveNote);
+
+            els.pinNoteBtn.addEventListener('click', togglePinActiveNote);
+            els.copyNoteBtn.addEventListener('click', copyActiveNote);
+            els.exportNoteBtn.addEventListener('click', exportActiveNote);
+            els.deleteNoteBtn.addEventListener('click', openDeleteModal);
+
+            els.cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+            els.confirmDeleteBtn.addEventListener('click', confirmDeleteNote);
+
+            els.searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value;
+                renderNotesList();
+            });
+
+            els.filterChips.forEach(chip => {
+                chip.addEventListener('click', () => {
+                    currentFilter = chip.dataset.filter;
+                    els.filterChips.forEach(c => {
+                        c.className = 'filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-[#dfd1b5] dark:bg-[#2a2026] text-[#3d2b22] dark:text-[#d9cbb0] hover:bg-[#d4c3a3] dark:hover:bg-[#382a31] whitespace-nowrap transition-colors';
+                    });
+                    chip.className = 'filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-red-900 text-amber-200 whitespace-nowrap transition-colors';
+                    renderNotesList();
+                });
+            });
+        }
+
+        // Mulakan Aplikasi
+        initTheme();
+        initPWA();
+        loadNotes();
+        bindEvents();
+        renderNotesList();
+        renderEditor();
+    </script>
+</body>
+</html>
